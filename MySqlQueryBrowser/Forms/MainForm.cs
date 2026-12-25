@@ -17,6 +17,7 @@ public partial class MainForm : Form
     private readonly SnippetService _snippetService = new();
     private readonly ConnectionProfileService _profileService = new();
     private readonly SchemaCache _schemaCache = new();
+    private readonly UpdateService _updateService = new();
     private readonly ToastService _toast = new();
     private readonly Dictionary<Panel, SqlEditor> _editors = new();
     private readonly HashSet<TreeNode> _loadedDatabases = new();
@@ -104,6 +105,8 @@ public partial class MainForm : Form
         }
 
         UpdateConnectionStatus();
+
+        Shown += async (_, _) => await CheckForUpdatesAsync(silent: true);
     }
 
     private void BuildSchemaPanel()
@@ -380,6 +383,8 @@ public partial class MainForm : Form
         }
 
         UpdateConnectionStatus();
+
+        Shown += async (_, _) => await CheckForUpdatesAsync(silent: true);
     }
 
     private void ToggleTheme()
@@ -1732,6 +1737,7 @@ public partial class MainForm : Form
             new("Show query history", "Tools", () => ShowHistory(), "Ctrl+Alt+H"),
             new("Manage snippets", "Tools", () => ShowSnippets(), "Ctrl+Alt+S"),
             new("Keyboard shortcuts", "Help", () => ShowShortcutHelp(), "F1"),
+            new("Check for updates", "Help", () => _ = CheckForUpdatesAsync(silent: false), ""),
             new("About & Contact Us", "Help", () => ShowAboutContact(), ""),
             new("Manage connection profiles", "Server", () => ManageProfiles(), ""),
             new("Server dashboard", "Server", () => ShowServerDashboard(), ""),
@@ -2203,7 +2209,63 @@ public partial class MainForm : Form
 
     private void ShowAboutContact()
     {
-        using var dialog = new AboutContactForm(GetAppVersion(), _connection.ServerDescription);
+        using var dialog = new AboutContactForm(
+            GetAppVersion(),
+            _connection.ServerDescription,
+            () => CheckForUpdatesAsync(silent: false));
         dialog.ShowDialog(this);
+    }
+
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        string currentVersion = GetAppVersion();
+        try
+        {
+            if (!silent)
+            {
+                lblStatus.Text = "Checking for updates…";
+            }
+
+            UpdateInfo? update = await _updateService.CheckForUpdateAsync(currentVersion);
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            if (update is null)
+            {
+                if (!silent)
+                {
+                    lblStatus.Text = $"You are on the latest version (SQLSpark v{currentVersion}).";
+                    MessageBox.Show(
+                        this,
+                        $"You're already running the latest version (SQLSpark v{currentVersion}).",
+                        "No Updates Available",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                return;
+            }
+
+            lblStatus.Text = $"Update available: SQLSpark v{update.VersionText}";
+            using var dialog = new UpdateDialog(_updateService, update, currentVersion);
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent && !IsDisposed)
+            {
+                lblStatus.Text = "Could not check for updates.";
+                MessageBox.Show(
+                    this,
+                    $"Could not check for updates:\n{ex.Message}",
+                    "Update Check Failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
     }
 }

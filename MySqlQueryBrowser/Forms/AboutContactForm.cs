@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MySqlQueryBrowser.App;
 using MySqlQueryBrowser.Controls;
+using MySqlQueryBrowser.Services;
 
 namespace MySqlQueryBrowser.Forms;
 
@@ -12,7 +13,7 @@ public sealed class AboutContactForm : Form
 {
     // Update these constants with your real support details.
     private const string SupportEmail = "sqlsparksupport@gmail.com";
-    private const string WebsiteUrl = "https://sqlspark.app";
+    private const string WebsiteUrl = "https://vinodsinghmylifeview-png.github.io/SQLSpark/";
     private const string IssuesUrl = "https://github.com/vinodsinghmylifeview-png/SQLSpark/issues";
 
     private readonly string _appVersion;
@@ -21,7 +22,7 @@ public sealed class AboutContactForm : Form
     private readonly Panel _card;
     private readonly Label _copiedLabel;
 
-    public AboutContactForm(string appVersion, string? serverDescription = null)
+    public AboutContactForm(string appVersion, string? serverDescription = null, Func<Task>? checkForUpdates = null)
     {
         _appVersion = string.IsNullOrWhiteSpace(appVersion) ? "2.1" : appVersion;
         _serverDescription = serverDescription ?? string.Empty;
@@ -196,23 +197,46 @@ public sealed class AboutContactForm : Form
         // ── Footer Buttons ──────────────────────────────────────────────────
         var copyInfoButton = new ThemedButton
         {
-            Text = "Copy Support Info",
+            Text = "Copy Info",
             Variant = ButtonVariant.Secondary,
             Location = new Point(20, 340),
-            Size = new Size(146, 34),
+            Size = new Size(92, 34),
             CornerRadius = 8,
-            Font = Theme.UiFont(8.75f, FontStyle.Bold)
+            Font = Theme.UiFont(8.5f, FontStyle.Bold)
         };
         copyInfoButton.Click += (_, _) => CopySupportInfo();
 
+        var updateCheckButton = new ThemedButton
+        {
+            Text = "Check for Updates",
+            Variant = ButtonVariant.Secondary,
+            Location = new Point(120, 340),
+            Size = new Size(134, 34),
+            CornerRadius = 8,
+            Font = Theme.UiFont(8.5f, FontStyle.Bold)
+        };
+        updateCheckButton.Click += async (_, _) =>
+        {
+            if (checkForUpdates is null) return;
+            updateCheckButton.Enabled = false;
+            try
+            {
+                await checkForUpdates();
+            }
+            finally
+            {
+                if (!IsDisposed) updateCheckButton.Enabled = true;
+            }
+        };
+
         var shortcutsButton = new ThemedButton
         {
-            Text = "Shortcuts (F1)",
+            Text = "Shortcuts",
             Variant = ButtonVariant.Secondary,
-            Location = new Point(176, 340),
-            Size = new Size(118, 34),
+            Location = new Point(262, 340),
+            Size = new Size(92, 34),
             CornerRadius = 8,
-            Font = Theme.UiFont(8.75f)
+            Font = Theme.UiFont(8.5f)
         };
         shortcutsButton.Click += (_, _) =>
         {
@@ -224,16 +248,17 @@ public sealed class AboutContactForm : Form
         {
             Text = "Close",
             Variant = ButtonVariant.Primary,
-            Location = new Point(378, 340),
-            Size = new Size(92, 34),
+            Location = new Point(386, 340),
+            Size = new Size(84, 34),
             CornerRadius = 8,
-            Font = Theme.UiFont(8.75f, FontStyle.Bold)
+            Font = Theme.UiFont(8.5f, FontStyle.Bold)
         };
         closeButton.Click += (_, _) => Close();
 
         Controls.Add(_header);
         Controls.Add(_card);
         Controls.Add(copyInfoButton);
+        Controls.Add(updateCheckButton);
         Controls.Add(shortcutsButton);
         Controls.Add(closeButton);
 

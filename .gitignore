@@ -1,0 +1,33 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+out/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Installer generated artifacts (large binaries > 100 MB)
+Installer/Output/
+Installer/Stage/
+SQLSpark.Installer/payload.zip
+
+# Test results / coverage
+TestResults/
+*.trx
+*.coverage
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs / temp
+*.log
+*.tmp

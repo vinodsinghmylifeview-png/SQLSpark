@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SQLSpark-Setup</AssemblyName>
+    <Product>SQLSpark Setup</Product>
+    <AssemblyTitle>SQLSpark Setup</AssemblyTitle>
+    <Description>Installer for SQLSpark — Modern SQL Client for MySQL</Description>
+    <Version>2.1</Version>
+    <ApplicationIcon>..\MySqlQueryBrowser\sqlspark.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="payload.zip" Condition="Exists('payload.zip')" LogicalName="SQLSpark.payload.zip" />
+    <EmbeddedResource Include="..\MySqlQueryBrowser\sqlspark.png" LogicalName="SQLSpark.logo.png" />
+  </ItemGroup>
+
+</Project>

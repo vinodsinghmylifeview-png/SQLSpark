@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "Installer\build-installer.ps1"

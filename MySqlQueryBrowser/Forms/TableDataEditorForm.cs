@@ -26,15 +26,15 @@ public sealed class TableDataEditorForm : Form
     private readonly Button _delete = new() { Text = "Delete row", Size = new Size(90, 26) };
     private readonly Button _save = new() { Text = "Save changes", Size = new Size(110, 26) };
 
-    private readonly Dictionary<int, Dictionary<string, object?>> _updates = new();
-    private readonly List<Dictionary<string, object?>> _inserts = new();
+    private readonly Dictionary<DataRow, Dictionary<string, object?>> _updates = new();
+    private readonly List<DataRow> _inserts = new();
     private readonly List<Dictionary<string, object?>> _deletes = new();
     private List<ColumnInfo> _columns = new();
 
     private int _offset;
     private long _totalRows;
 
-    public TableDataEditorForm(ConnectionService connection, string database, string table, string? defaultDatabase = null)
+    public TableDataEditorForm(ConnectionService connection, string database, string table, string? defaultDatabase = null, int initialTabIndex = 0)
     {
         _connection = connection;
         _database = database;
@@ -85,6 +85,7 @@ public sealed class TableDataEditorForm : Form
         _tabs.TabPages.Add(new TabPage("Indexes"));
         _tabs.TabPages.Add(new TabPage("Foreign Keys"));
         _tabs.TabPages.Add(new TabPage("Triggers"));
+        _tabs.SelectedIndex = Math.Clamp(initialTabIndex, 0, _tabs.TabCount - 1);
 
         Controls.Add(_tabs);
 
@@ -94,7 +95,7 @@ public sealed class TableDataEditorForm : Form
         _delete.Click += (_, _) => DeleteRow();
         _save.Click += async (_, _) => await SaveChangesAsync();
         _dataGrid.CellValueChanged += OnCellValueChanged;
-        _dataGrid.UserDeletedRow += OnUserDeletedRow;
+        _dataGrid.UserDeletingRow += OnUserDeletingRow;
 
         Shown += async (_, _) => await LoadAllAsync();
     }
@@ -269,49 +270,82 @@ public sealed class TableDataEditorForm : Form
             return;
         }
 
-        if (_dataGrid.CurrentCell is not null && _dataGrid.CurrentCell.IsInEditMode)
+        if (_dataGrid.Rows[e.RowIndex].DataBoundItem is not DataRowView rowView)
         {
             return;
         }
 
-        string columnName = _dataGrid.Columns[e.ColumnIndex].DataPropertyName ?? string.Empty;
+        DataRow row = rowView.Row;
 
+        // Values typed into newly inserted rows are read directly from _inserts on save.
+        if (_inserts.Contains(row))
+        {
+            UpdateDirtyLabel();
+            return;
+        }
+
+        string columnName = _dataGrid.Columns[e.ColumnIndex].DataPropertyName ?? string.Empty;
         if (columnName.Length == 0)
         {
             return;
         }
 
-        object? value = _dataGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
+        object? raw = _dataGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
+        object? value = raw is DBNull ? null : raw;
 
-        if (!_updates.TryGetValue(e.RowIndex, out Dictionary<string, object?>? changes))
+        if (!_updates.TryGetValue(row, out Dictionary<string, object?>? changes))
         {
             changes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            _updates[e.RowIndex] = changes;
+            _updates[row] = changes;
         }
 
         changes[columnName] = value;
         UpdateDirtyLabel();
     }
 
-    private void OnUserDeletedRow(object? sender, DataGridViewRowEventArgs e)
+    private void OnUserDeletingRow(object? sender, DataGridViewRowCancelEventArgs e)
     {
-        int rowIndex = e.Row.Index;
-
-        if (_dataGrid.Table is null || rowIndex < 0 || rowIndex >= _dataGrid.Table.Rows.Count)
+        if (e.Row is null)
         {
             return;
         }
 
-        Dictionary<string, object?> key = BuildPrimaryKey(rowIndex);
-        if (key.Count > 0)
+        if (!TrackRowDeletion(e.Row))
         {
-            _deletes.Add(key);
+            e.Cancel = true;
         }
-
-        UpdateDirtyLabel();
     }
 
-    private Dictionary<string, object?> BuildPrimaryKey(int rowIndex)
+    private bool TrackRowDeletion(DataGridViewRow gridRow)
+    {
+        if (gridRow.DataBoundItem is not DataRowView rowView)
+        {
+            return false;
+        }
+
+        DataRow row = rowView.Row;
+
+        if (_inserts.Remove(row))
+        {
+            _updates.Remove(row);
+            UpdateDirtyLabel();
+            return true;
+        }
+
+        Dictionary<string, object?> key = BuildPrimaryKey(row);
+        if (key.Count == 0)
+        {
+            MessageBox.Show(this, "The table has no primary key, so rows cannot be deleted safely.", "Delete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        _updates.Remove(row);
+        _deletes.Add(key);
+        UpdateDirtyLabel();
+        return true;
+    }
+
+    private Dictionary<string, object?> BuildPrimaryKey(DataRow row)
     {
         Dictionary<string, object?> key = new(StringComparer.OrdinalIgnoreCase);
 
@@ -320,6 +354,10 @@ public sealed class TableDataEditorForm : Form
             return key;
         }
 
+        DataRowVersion version = row.HasVersion(DataRowVersion.Original)
+            ? DataRowVersion.Original
+            : DataRowVersion.Current;
+
         foreach (ColumnInfo column in _columns.Where(c => c.Key.Equals("PRI", StringComparison.OrdinalIgnoreCase)))
         {
             if (!_dataGrid.Table.Columns.Contains(column.Name))
@@ -327,7 +365,7 @@ public sealed class TableDataEditorForm : Form
                 continue;
             }
 
-            object value = _dataGrid.Table.Rows[rowIndex][column.Name];
+            object value = row[column.Name, version];
             key[column.Name] = value is DBNull ? null : value;
         }
 
@@ -344,24 +382,21 @@ public sealed class TableDataEditorForm : Form
 
         DataRow row = table.NewRow();
         table.Rows.Add(row);
+        _inserts.Add(row);
 
-        Dictionary<string, object?> values = new(StringComparer.OrdinalIgnoreCase);
-        foreach (ColumnInfo column in _columns)
+        if (_dataGrid.Rows.Count > 0 && _dataGrid.Columns.Count > 0)
         {
-            if (table.Columns.Contains(column.Name))
-            {
-                values[column.Name] = null;
-            }
+            _dataGrid.CurrentCell = _dataGrid.Rows[^1].Cells[0];
+            _dataGrid.BeginEdit(true);
         }
 
-        _inserts.Add(values);
-        _dataGrid.CurrentCell = _dataGrid.Rows[^1].Cells[0];
         UpdateDirtyLabel();
     }
 
     private void DeleteRow()
     {
-        if (_dataGrid.CurrentRow is null)
+        DataGridViewRow? current = _dataGrid.CurrentRow;
+        if (current is null)
         {
             return;
         }
@@ -371,62 +406,99 @@ public sealed class TableDataEditorForm : Form
             return;
         }
 
-        _dataGrid.Rows.Remove(_dataGrid.CurrentRow);
+        if (!TrackRowDeletion(current))
+        {
+            return;
+        }
+
+        _dataGrid.Rows.Remove(current);
     }
 
     private async Task SaveChangesAsync()
     {
+        _dataGrid.EndEdit();
+        Validate();
+
+        if (_dataGrid.Table is not null)
+        {
+            BindingContext? ctx = BindingContext;
+            ctx?[_dataGrid.Table.DefaultView]?.EndCurrentEdit();
+        }
+
         if (!HasPendingChanges())
         {
             return;
         }
+
+        int inserted = 0;
+        int updated = 0;
+        int deleted = 0;
 
         try
         {
             await using MySqlConnector.MySqlConnection connection = _connection.CreateConnection();
             await connection.OpenAsync();
 
-            foreach (KeyValuePair<int, Dictionary<string, object?>> update in _updates)
+            foreach (KeyValuePair<DataRow, Dictionary<string, object?>> update in _updates)
             {
-                if (_dataGrid.Table is null || !_dataGrid.Table.Rows.Contains(update.Key))
+                DataRow row = update.Key;
+                if (row.RowState is DataRowState.Detached or DataRowState.Deleted || update.Value.Count == 0)
                 {
                     continue;
                 }
 
-                Dictionary<string, object?> key = BuildPrimaryKey(update.Key);
-
+                Dictionary<string, object?> key = BuildPrimaryKey(row);
                 if (key.Count == 0)
                 {
                     MessageBox.Show(this, "The table has no primary key, so rows cannot be updated safely.", "Save", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                await _schema.UpdateRowAsync(connection, _database, _table, key, update.Value);
+                updated += await _schema.UpdateRowAsync(connection, _database, _table, key, update.Value);
             }
 
-            foreach (Dictionary<string, object?> insert in _inserts)
+            foreach (DataRow row in _inserts)
             {
-                Dictionary<string, object?> filtered = new(StringComparer.OrdinalIgnoreCase);
-
-                foreach (KeyValuePair<string, object?> pair in insert)
+                if (row.RowState is DataRowState.Detached or DataRowState.Deleted)
                 {
-                    if (_columns.All(c => !c.Extra.Contains("auto_increment", StringComparison.OrdinalIgnoreCase) || !c.Name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        filtered[pair.Key] = pair.Value;
-                    }
+                    continue;
                 }
 
-                await _schema.InsertRowAsync(connection, _database, _table, filtered);
+                Dictionary<string, object?> values = new(StringComparer.OrdinalIgnoreCase);
+
+                foreach (ColumnInfo column in _columns)
+                {
+                    if (_dataGrid.Table is null || !_dataGrid.Table.Columns.Contains(column.Name))
+                    {
+                        continue;
+                    }
+
+                    object raw = row[column.Name];
+                    object? value = raw is DBNull ? null : raw;
+
+                    bool isAutoInc = column.Extra.Contains("auto_increment", StringComparison.OrdinalIgnoreCase);
+                    if (isAutoInc && (value is null || string.IsNullOrWhiteSpace(value.ToString())))
+                    {
+                        continue;
+                    }
+
+                    values[column.Name] = value;
+                }
+
+                if (values.Count > 0)
+                {
+                    inserted += await _schema.InsertRowAsync(connection, _database, _table, values);
+                }
             }
 
             foreach (Dictionary<string, object?> delete in _deletes)
             {
-                await _schema.DeleteRowAsync(connection, _database, _table, delete);
+                deleted += await _schema.DeleteRowAsync(connection, _database, _table, delete);
             }
 
             ClearPendingChanges();
-            await LoadDataAsync();
-            MessageBox.Show(this, "Changes saved.", "Save", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            await LoadDataAsync(connection);
+            MessageBox.Show(this, $"Changes saved.\nInserted: {inserted}  •  Updated: {updated}  •  Deleted: {deleted}", "Save", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {

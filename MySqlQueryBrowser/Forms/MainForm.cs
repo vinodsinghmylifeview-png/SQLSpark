@@ -1055,7 +1055,7 @@ public partial class MainForm : Form
                 break;
 
             case "STRUCTURE":
-                using (var browser = new TableDataEditorForm(_connection, database, table, _connection.DefaultDatabase))
+                using (var browser = new TableDataEditorForm(_connection, database, table, _connection.DefaultDatabase, initialTabIndex: 1))
                 {
                     browser.ShowDialog(this);
                 }

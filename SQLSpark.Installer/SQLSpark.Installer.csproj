@@ -10,7 +10,7 @@
     <Product>SQLSpark Setup</Product>
     <AssemblyTitle>SQLSpark Setup</AssemblyTitle>
     <Description>Installer for SQLSpark — Modern SQL Client for MySQL</Description>
-    <Version>2.2</Version>
+    <Version>2.3</Version>
     <ApplicationIcon>..\MySqlQueryBrowser\sqlspark.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

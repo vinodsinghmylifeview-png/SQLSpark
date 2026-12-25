@@ -2,7 +2,7 @@
 ; Run: ISCC.exe Installer\SQLSpark.iss (after publishing MySqlQueryBrowser to Installer\Stage)
 
 #define MyAppName "SQLSpark"
-#define MyAppVersion "2.2"
+#define MyAppVersion "2.3"
 #define MyAppPublisher "SQLSpark"
 #define MyAppExeName "SQLSpark.exe"
 

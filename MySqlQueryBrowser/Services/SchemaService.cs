@@ -477,7 +477,7 @@ public sealed class SchemaService
         }
 
         List<string> assignments = new();
-        MySqlCommand command = new();
+        using MySqlCommand command = connection.CreateCommand();
 
         foreach (KeyValuePair<string, object?> pair in changedValues)
         {
@@ -514,8 +514,13 @@ public sealed class SchemaService
         IReadOnlyDictionary<string, object?> primaryKeyValues,
         CancellationToken cancellationToken = default)
     {
+        if (primaryKeyValues.Count == 0)
+        {
+            return 0;
+        }
+
         List<string> predicates = new();
-        MySqlCommand command = new();
+        using MySqlCommand command = connection.CreateCommand();
 
         foreach (KeyValuePair<string, object?> pair in primaryKeyValues)
         {
@@ -546,7 +551,7 @@ public sealed class SchemaService
     {
         List<string> columns = new();
         List<string> parameters = new();
-        MySqlCommand command = new();
+        using MySqlCommand command = connection.CreateCommand();
 
         foreach (KeyValuePair<string, object?> pair in values)
         {

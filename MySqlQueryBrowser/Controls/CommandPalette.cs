@@ -30,6 +30,7 @@ public sealed class CommandPalette : Form
     private readonly TextBox _search;
     private readonly ListBox _list;
     private readonly List<PaletteCommand> _commands;
+    private PaletteCommand? _selectedCommand;
     private bool _closedBySelection;
 
     private CommandPalette(Form owner, IReadOnlyList<PaletteCommand> commands)
@@ -75,6 +76,39 @@ public sealed class CommandPalette : Form
         _list.MouseDoubleClick += (_, _) => ExecuteSelected();
         _list.KeyDown += OnSearchKeyDown;
 
+        var closeButton = new ThemedButton
+        {
+            Glyph = Glyphs.Close,
+            ShowLabel = false,
+            ShowGlyph = true,
+            Variant = ButtonVariant.Ghost,
+            Width = 34,
+            Height = 30,
+            CornerRadius = 6,
+            Margin = new Padding(0, 6, 6, 6)
+        };
+        new ToolTip().SetToolTip(closeButton, "Close (Esc)");
+        closeButton.Click += (_, _) => Close();
+
+        var headerRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = ThemeManager.Current.Surface,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        headerRow.Controls.Add(_search, 0, 0);
+        headerRow.Controls.Add(closeButton, 1, 0);
+        headerRow.Paint += (_, e) =>
+        {
+            using var pen = new Pen(ThemeManager.Current.Border);
+            e.Graphics.DrawLine(pen, 0, headerRow.Height - 1, headerRow.Width, headerRow.Height - 1);
+        };
+
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -85,10 +119,10 @@ public sealed class CommandPalette : Form
         };
 
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        layout.Controls.Add(_search, 0, 0);
+        layout.Controls.Add(headerRow, 0, 0);
         layout.Controls.Add(_list, 0, 1);
 
         Controls.Add(layout);
@@ -103,8 +137,14 @@ public sealed class CommandPalette : Form
 
     public static void Show(Form owner, IReadOnlyList<PaletteCommand> commands)
     {
-        using var palette = new CommandPalette(owner, commands);
-        palette.ShowDialog(owner);
+        PaletteCommand? selected;
+        using (var palette = new CommandPalette(owner, commands))
+        {
+            palette.ShowDialog(owner);
+            selected = palette._selectedCommand;
+        }
+
+        selected?.Action();
     }
 
     private void RefreshList()
@@ -219,8 +259,9 @@ public sealed class CommandPalette : Form
         }
 
         _closedBySelection = true;
+        _selectedCommand = command;
+        DialogResult = DialogResult.OK;
         Close();
-        command.Action();
     }
 
     private void OnDrawItem(object? sender, DrawItemEventArgs e)

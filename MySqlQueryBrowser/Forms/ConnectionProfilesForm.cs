@@ -32,7 +32,12 @@ public sealed class ConnectionProfilesForm : Form
         Size = new Size(860, 640);
         Font = Theme.UiFont(9f);
 
-        _list = new ListBox { Dock = DockStyle.Fill, Font = Theme.UiFont(9.5f) };
+        _list = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            Font = Theme.UiFont(9.5f),
+            DisplayMember = nameof(ConnectionProfile.DisplayName)
+        };
         _list.SelectedIndexChanged += (_, _) => LoadSelected();
 
         _name = new TextBox();
@@ -98,8 +103,6 @@ public sealed class ConnectionProfilesForm : Form
         var duplicate = new Button { Text = "Duplicate", Size = new Size(90, 28) };
         duplicate.Click += (_, _) => DuplicateSelected();
 
-        _testButton.Click += (_, _) => _ = TestConnectionAsync();
-
         buttons.Controls.Add(close);
         buttons.Controls.Add(save);
         buttons.Controls.Add(delete);
@@ -120,7 +123,7 @@ public sealed class ConnectionProfilesForm : Form
         RefreshList();
     }
 
-    private void RefreshList()
+    private void RefreshList(bool selectNone = false)
     {
         int previous = _list.SelectedIndex;
 
@@ -133,7 +136,11 @@ public sealed class ConnectionProfilesForm : Form
                 _list.Items.Add(profile);
             }
 
-            if (previous >= 0 && previous < _list.Items.Count)
+            if (selectNone)
+            {
+                _list.SelectedIndex = -1;
+            }
+            else if (previous >= 0 && previous < _list.Items.Count)
             {
                 _list.SelectedIndex = previous;
             }
@@ -146,6 +153,22 @@ public sealed class ConnectionProfilesForm : Form
         {
             _list.EndUpdate();
         }
+    }
+
+    private void ClearEditor()
+    {
+        _list.SelectedIndex = -1;
+        _name.Clear();
+        _host.Clear();
+        _port.Value = 3306;
+        _user.Clear();
+        _password.Clear();
+        _database.Clear();
+        _sslMode.SelectedIndex = 0;
+        _connectTimeout.Value = 15;
+        _commandTimeout.Value = 60;
+        _allowPublicKey.Checked = false;
+        _name.Focus();
     }
 
     private void LoadSelected()
@@ -205,7 +228,8 @@ public sealed class ConnectionProfilesForm : Form
             _service.Save();
         }
 
-        RefreshList();
+        RefreshList(selectNone: true);
+        ClearEditor();
         _status.Text = $"Saved '{profile.Name}'.";
     }
 

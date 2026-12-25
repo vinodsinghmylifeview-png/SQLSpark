@@ -90,7 +90,7 @@ partial class MainForm
         Name = "MainForm";
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
-        Text = "SQLSpark v2.1";
+        Text = "SQLSpark v2.2";
         mainSplit.Panel1.ResumeLayout(false);
         mainSplit.Panel2.ResumeLayout(false);
         mainSplit.ResumeLayout(false);

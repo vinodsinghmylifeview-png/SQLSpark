@@ -35,6 +35,8 @@ public sealed class ConnectionProfile
     [JsonIgnore]
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? $"{User}@{Host}:{Port}" : Name;
 
+    public override string ToString() => DisplayName;
+
     public void SetPassword(string? password)
     {
         if (string.IsNullOrEmpty(password))

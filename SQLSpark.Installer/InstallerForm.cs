@@ -12,7 +12,7 @@ namespace SQLSpark.Installer;
 public sealed class InstallerForm : Form
 {
     private const string AppName = "SQLSpark";
-    private const string AppVersion = "2.1";
+    private const string AppVersion = "2.2";
     private const string Publisher = "SQLSpark";
     private const string ExeName = "SQLSpark.exe";
     private const string UninstallKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\SQLSpark";

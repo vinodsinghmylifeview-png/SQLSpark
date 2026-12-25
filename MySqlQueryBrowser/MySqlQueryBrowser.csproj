@@ -10,7 +10,7 @@
     <Product>SQLSpark</Product>
     <AssemblyTitle>SQLSpark</AssemblyTitle>
     <Description>SQLSpark — Modern SQL Client for MySQL</Description>
-    <Version>2.1</Version>
+    <Version>2.2</Version>
     <RootNamespace>MySqlQueryBrowser</RootNamespace>
     <ApplicationIcon>sqlspark.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
